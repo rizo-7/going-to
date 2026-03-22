@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mastering "Be Going To" Quiz</title>
+    <style>
+        :root {
+            --primary: #8e44ad;
+            --success: #2ecc71;
+            --error: #e74c3c;
+            --bg: #ecf0f1;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            transition: background-color 0.3s ease;
+        }
+
+        #quiz-container {
+            background: white;
+            width: 90%;
+            max-width: 450px;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+
+        .progress-box {
+            width: 100%;
+            height: 12px;
+            background: #dcdde1;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        #bar-fill {
+            height: 100%;
+            background: var(--primary);
+            width: 100%;
+            transition: width 0.1s linear;
+        }
+
+        .q-info {
+            display: flex;
+            justify-content: space-between;
+            color: #7f8c8d;
+            font-weight: bold;
+            font-size: 0.85rem;
+            margin-bottom: 15px;
+        }
+
+        .question-display {
+            font-size: 1.25rem;
+            color: #2c3e50;
+            margin-bottom: 25px;
+            line-height: 1.5;
+            font-weight: 600;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 18px;
+            font-size: 1.2rem;
+            border: 2px solid #bdc3c7;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-sizing: border-box;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input:focus { border-color: var(--primary); }
+
+        #submit-btn {
+            width: 100%;
+            padding: 18px;
+            font-size: 1.1rem;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        .hidden { display: none; }
+        .flash-green { background-color: #d4efdf !important; }
+        .flash-red { background-color: #fadbd8 !important; }
+    </style>
+</head>
+<body>
+
+<div id="quiz-container">
+    <div id="quiz-ui">
+        <div class="progress-box"><div id="bar-fill"></div></div>
+        <div class="q-info">
+            <span>QUESTION <span id="q-current">1</span>/20</span>
+            <span id="timer-text">120s</span>
+        </div>
+        <div class="question-display" id="question-text">Loading...</div>
+        <input type="text" id="answer-field" placeholder="Type the full form..." autocomplete="off" spellcheck="false">
+        <button id="submit-btn">CHECK ANSWER</button>
+    </div>
+
+    <div id="score-ui" class="hidden">
+        <h2 style="color: var(--primary); font-size: 2rem;">Finished!</h2>
+        <p id="final-percent" style="font-size: 3rem; margin: 10px 0; font-weight: 800;"></p>
+        <p id="final-raw" style="font-size: 1.2rem; color: #7f8c8d;"></p>
+        <button onclick="location.reload()" style="margin-top: 20px; background: #34495e; color: white; padding: 15px; border-radius: 10px; width: 100%; border: none; cursor: pointer;">RESTART</button>
+    </div>
+</div>
+
+<script>
+    const questions = [
+        { q: "I (buy) a new car next week. I've saved enough money.", a: "am going to buy" },
+        { q: "Look at those black clouds! It (rain).", a: "is going to rain" },
+        { q: "They (not/visit) us this weekend because they are busy.", a: "are not going to visit" },
+        { q: "Watch out! You (drop) those glasses!", a: "are going to drop" },
+        { q: "___ you (invite) Sarah to your party?", a: "are you going to invite" },
+        { q: "We (have) dinner at a nice restaurant tonight.", a: "are going to have" },
+        { q: "He (not/play) football tomorrow. He hurt his leg.", a: "is not going to play" },
+        { q: "Look! The bus (leave)! Run!", a: "is going to leave" },
+        { q: "I (start) my own business after I graduate.", a: "am going to start" },
+        { q: "She (study) all night for her exam.", a: "is going to study" },
+        { q: "What ___ you (wear) for the wedding?", a: "are you going to wear" },
+        { q: "It's 8:55! We (be) late for school!", a: "are going to be" },
+        { q: "My parents (sell) their old house.", a: "are going to sell" },
+        { q: "I (not/watch) TV tonight. I need to sleep.", a: "am not going to watch" },
+        { q: "Look at that man on the roof! He (fall)!", a: "is going to fall" },
+        { q: "Where ___ they (stay) when they visit London?", a: "are they going to stay" },
+        { q: "She (not/eat) that pizza. She's allergic to cheese.", a: "is not going to eat" },
+        { q: "I (meet) my friend at the airport at 6:00.", a: "am going to meet" },
+        { q: "The boat has a hole! It (sink)!", a: "is going to sink" },
+        { q: "___ he (fix) the car himself?", a: "is he going to fix" }
+    ];
+
+    let current = 0;
+    let score = 0;
+    let timer;
+    let seconds = 120;
+    let lock = false;
+
+    const input = document.getElementById('answer-field');
+    const btn = document.getElementById('submit-btn');
+
+    function loadQuestion() {
+        if (current >= questions.length) return showResults();
+        
+        lock = false;
+        seconds = 120;
+        input.value = "";
+        input.focus();
+        
+        document.getElementById('question-text').innerText = questions[current].q;
+        document.getElementById('q-current').innerText = current + 1;
+        
+        runTimer();
+    }
+
+    function runTimer() {
+        clearInterval(timer);
+        timer = setInterval(() => {
+            seconds--;
+            document.getElementById('timer-text').innerText = seconds + "s";
+            document.getElementById('bar-fill').style.width = (seconds / 120 * 100) + "%";
+            if (seconds <= 0) validate(true);
+        }, 1000);
+    }
+
+    function validate(isTimeout = false) {
+        if (lock) return;
+        lock = true;
+        clearInterval(timer);
+
+        const userVal = input.value.trim().toLowerCase();
+        const correctVal = questions[current].a.toLowerCase();
+        
+        // Accept both "isn't" and "is not" if needed, but for students, full forms are safer.
+        // This check is strict to match your "Hardened Comparison" requirement.
+        const isCorrect = !isTimeout && userVal === correctVal;
+
+        if (isCorrect) score++;
+
+        document.body.className = isCorrect ? 'flash-green' : 'flash-red';
+
+        setTimeout(() => {
+            document.body.className = '';
+            current++;
+            loadQuestion();
+        }, 700);
+    }
+
+    function showResults() {
+        document.getElementById('quiz-ui').classList.add('hidden');
+        document.getElementById('score-ui').classList.remove('hidden');
+        const pct = Math.round((score / questions.length) * 100);
+        document.getElementById('final-percent').innerText = pct + "%";
+        document.getElementById('final-raw').innerText = `You answered ${score} out of ${questions.length} correctly.`;
+    }
+
+    // Event Listeners
+    btn.addEventListener('click', () => validate());
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') validate(); });
+
+    loadQuestion();
+</script>
+
+</body>
+</html>
